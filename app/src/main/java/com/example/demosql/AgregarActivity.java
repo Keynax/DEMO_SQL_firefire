@@ -15,6 +15,13 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.HashMap;
+import java.util.Map;
+
 public class AgregarActivity extends AppCompatActivity {
 
     @Override
@@ -27,12 +34,6 @@ public class AgregarActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
-
-        //CODIGO PARA CONECTARNOS A NUESTRA BD
-        SQLiteDatabase db = openOrCreateDatabase("BD_ESTUDIANTES", Context.MODE_PRIVATE,null);
-
-        //1.- CREAR TABLA
-        db.execSQL("CREATE TABLE IF NOT EXISTS ESTUDIANTES (ID INTEGER PRIMARY KEY AUTOINCREMENT,NOMBRE VARCHAR,APELLIDOS VARCHAR,EDAD INTEGER)");
 
         //2.- Asociar Boton
         Button boton_agregar = findViewById(R.id.boton_editar);
@@ -54,14 +55,23 @@ public class AgregarActivity extends AppCompatActivity {
                 String apellido = input_apellidos.getText().toString();
                 String edad = input_edad.getText().toString();
 
-                //Crear insert
-                String sql = "insert into ESTUDIANTES (NOMBRE,APELLIDOS,EDAD) values(?,?,?)";
+                //Agregar documento a Firestore
+                FirebaseFirestore db_firebase = FirebaseFirestore.getInstance();
 
-                SQLiteStatement statement = db.compileStatement(sql);
-                statement.bindString(1, nombre);
-                statement.bindString(2,apellido);
-                statement.bindString(3,edad);
-                statement.execute();
+                //crear un ID unico en firestore para nuestro documento
+                CollectionReference collecion_estudiantes =  db_firebase.collection("estudiantes");
+                DocumentReference documento_estudiante = collecion_estudiantes.document(); //generar un nuevo "documento" que generara nuestra ID
+                String documentId = documento_estudiante.getId(); //generar ID para documento
+
+                //generar objeto a almacenar en FireStore
+                Map<String, Object> objeto_firestore = new HashMap<>();
+                objeto_firestore.put("ID",documentId);
+                objeto_firestore.put("NOMBRE", nombre);
+                objeto_firestore.put("APELLIDOS", apellido);
+                objeto_firestore.put("EDAD", Integer.parseInt(edad) );
+
+                //asociar objeto a documento
+                documento_estudiante.set(objeto_firestore);
 
                 //Redireccionar a Listar
                 Intent  intent = new Intent(AgregarActivity.this , MainActivity.class);

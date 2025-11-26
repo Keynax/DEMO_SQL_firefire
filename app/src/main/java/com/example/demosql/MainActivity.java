@@ -12,10 +12,17 @@ import android.widget.Button;
 import android.widget.ListView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.gms.tasks.OnCompleteListener;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
 
@@ -32,43 +39,54 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        //CODIGO PARA CONECTARNOS A NUESTRA BD
-        SQLiteDatabase db = openOrCreateDatabase("BD_ESTUDIANTES", Context.MODE_PRIVATE,null);
+        //descartamos SQL LITE por FireStore
+        FirebaseFirestore db_firebase = FirebaseFirestore.getInstance();
 
-        //1.- CREAR TABLA
-        db.execSQL("CREATE TABLE IF NOT EXISTS ESTUDIANTES (ID INTEGER PRIMARY KEY AUTOINCREMENT,NOMBRE VARCHAR,APELLIDOS VARCHAR,EDAD INTEGER)");
-
-        //2.- LEER LA TABLA Y CARGAR A LISTVIEW
-        final Cursor cursor_listar = db.rawQuery("select * from ESTUDIANTES",null);
-
-        //3.- Ubicar nuestras columnas
-        int ID = cursor_listar.getColumnIndex("ID");
-        int NOMBRE = cursor_listar.getColumnIndex("NOMBRE");
-        int APELLIDOS = cursor_listar.getColumnIndex("APELLIDOS");
-
-        //4.- RECORRER SELECT
+        //listas necesarias para el codigo
         ArrayList<Estudiante> lista_estudiantes = new ArrayList<Estudiante>();
         ArrayList<String> arreglo = new ArrayList<>();
 
-        while( cursor_listar.moveToNext() )
-        {
-            Estudiante obj = new Estudiante();
-            obj.ID = cursor_listar.getInt(ID);
-            obj.NOMBRE = cursor_listar.getString(NOMBRE);
-            obj.APELLIDOS = cursor_listar.getString(APELLIDOS);
-
-            lista_estudiantes.add(obj);
-
-            //agregar a lista para ArrayAdapter
-            arreglo.add("# "+obj.ID+" "+obj.NOMBRE+" "+obj.APELLIDOS);
-        }
-
-        //5.- Cargar informacion a ListView
-        ArrayAdapter adapter = new ArrayAdapter(this, android.R.layout.simple_list_item_1 ,arreglo);
-
-        //6.- Declarar ListView
         ListView listViewDatos = findViewById(R.id.lista_estudiantes);
-        listViewDatos.setAdapter(adapter);
+
+        //obtener registros de Firestore
+        db_firebase.collection("estudiantes").get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {
+            @Override
+            public void onComplete(@NonNull Task<QuerySnapshot> task) {
+                //cuando recupere los datos de la colleccion de estudiantes
+                if (task.isSuccessful())
+                {
+                    //iterar cada documento asociado a estudiantes
+                    for (QueryDocumentSnapshot documento: task.getResult() )
+                    {
+                        //generar objeto estudiante
+                        Estudiante obj = new Estudiante();
+                        obj.ID = documento.getString("ID");
+                        obj.NOMBRE = documento.getString("NOMBRE");
+                        obj.APELLIDOS = documento.getString("APELLIDOS");
+                        obj.EDAD = documento.getLong("EDAD").intValue();
+
+                        lista_estudiantes.add(obj);
+
+                        //agregar a lista para ArrayAdapter
+                        arreglo.add("# "+obj.ID+" "+obj.NOMBRE+" "+obj.APELLIDOS);
+                    }
+
+                    //Cargar información a ListView
+                    //5.- Cargar informacion a ListView
+                    ArrayAdapter adapter = new ArrayAdapter(MainActivity.this, android.R.layout.simple_list_item_1 ,arreglo);
+
+                    //6.- Declarar ListView
+                    listViewDatos.setAdapter(adapter);
+
+                }
+                else
+                {
+                    //Error al obtener datos de firestore
+                }
+            }
+        });
+
+
 
         //boton agregar
         Button boton_agregar = findViewById(R.id.boton_editar);
